@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gpu-placeholder-webhook
+  namespace: remote-desktop
+spec:
+  selector:
+    app: gpu-placeholder-webhook
+  ports:
+    - port: 443
+      targetPort: tls
+      name: webhook
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-placeholder-webhook
+  namespace: remote-desktop
+  labels:
+    app: gpu-placeholder-webhook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gpu-placeholder-webhook
+  template:
+    metadata:
+      labels:
+        app: gpu-placeholder-webhook
+    spec:
+      serviceAccountName: gpu-placeholder-webhook
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1234
+      containers:
+      - name: webhook
+        image: psharma55/gpu-placeholder-webhook:4.4.1
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8443
+          name: tls
+        env:
+        - name: USE_KUBECONFIG
+          value: ""
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        volumeMounts:
+        - name: webhook-tls-certs
+          mountPath: /etc/webhook/certs/
+          readOnly: true
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8443
+            scheme: HTTPS
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8443
+            scheme: HTTPS
+          initialDelaySeconds: 15
+          periodSeconds: 20
+      volumes:
+      - name: webhook-tls-certs
+        secret:
+          secretName: gpu-placeholder-webhook-tls

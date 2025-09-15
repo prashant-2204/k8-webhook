@@ -1,0 +1,31 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: gpu-placeholder-webhook
+webhooks:
+  - name: gpu-placeholder-webhook.remote-desktop.svc.cluster.local
+    admissionReviewVersions:
+      - "v1beta1"
+      - "v1"
+    sideEffects: "None"
+    timeoutSeconds: 30
+    failurePolicy: Ignore
+    namespaceSelector:
+      matchLabels:
+        name: remote-desktop
+    objectSelector:
+      matchExpressions:
+      - key: app
+        operator: In
+        values: ["vnc-rdp"]
+    clientConfig:
+      service:
+        name: gpu-placeholder-webhook
+        namespace: remote-desktop
+        path: "/mutate"
+      caBundle: "${CA_PEM_B64}"
+    rules:
+      - operations: ["CREATE"]
+        apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods"]

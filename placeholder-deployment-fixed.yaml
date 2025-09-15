@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-placeholder
+  namespace: remote-desktop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gpu-placeholder
+  template:
+    metadata:
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
+      labels:
+        app: gpu-placeholder
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: placeholder
+        image: registry.nferx.com/gitops/guacamole-client/guac-rdp-pod-gpu-libre:2.3.4
+        command: ["sh", "-c", "sleep infinity"]
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+            nvidia.com/gpu: "1"  # Need this to get scheduled to GPU nodes
+          limits:
+            memory: "128Mi"
+            nvidia.com/gpu: "1"
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-tesla-t4
+        cloud.google.com/gke-nodepool: guact4
+      priorityClassName: gpu-placeholder-priority
+      tolerations:
+      - effect: NoSchedule
+        key: nvidia.com/gpu
+        operator: Exists
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 0  # Immediate termination for faster GPU release
